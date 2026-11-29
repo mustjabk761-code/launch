@@ -9,13 +9,17 @@ const FEED_BLOCKLIST = [];
 const STATIC = ['/', '/guide.html', '/about.html', '/contact.html', '/privacy.html', '/terms.html', '/disclaimer.html', '/all.html', '/best-free-no-signup-tools.html', '/how-to-get-first-100-users.html'];
 
 // ===== INDEXING CONFIG =====
-const MIN_UP = 10;          // kam se kam itne upvotes
-const TOP_N = 20;           // zyada se zyada itne products index honge
-const WHITELIST = [];       // hamesha index: ids, jaise ['pa6cab299bce']
-const BLOCKLIST = [];       // hamesha noindex: ids
+const MIN_UP = 10;          // top-N rule: minimum upvotes
+const TOP_N = 20;           // top products indexed even without detailed text (0 = only detailed ones)
+const MIN_WORDS = 150;      // detailed description minimum words
+const WHITELIST = [];       // always index: ids
+const BLOCKLIST = [];       // never index: ids
 const SPAM_WORDS = /people-?pleas|screening|d\u00e9pistage|bildungsscreening/i;
 let INDEX_SET = new Set();
+let DET = {};
 
+function wc(t) { t = String(t || '').trim(); return t ? t.split(/\s+/).length : 0; }
+function hasDetail(p) { return wc(DET[String(p.id)]) >= MIN_WORDS; }
 function isSpam(p) {
   const n = String(p.name || '');
   const t = String(p.tagline || '');
@@ -27,6 +31,9 @@ function isSpam(p) {
 }
 function computeIndex(all) {
   const set = new Set();
+  all.forEach(function (p) {
+    if (BLOCKLIST.indexOf(String(p.id)) < 0 && !isSpam(p) && hasDetail(p)) set.add(String(p.id));
+  });
   all.filter(function (p) {
     return BLOCKLIST.indexOf(String(p.id)) < 0 && !isSpam(p) && (Number(p.upvotes) || 0) >= MIN_UP;
   }).sort(function (a, b) {
@@ -82,6 +89,16 @@ function aboutText(p, all) {
   h += '<h3>Before you try it</h3><ul><li>Open the official website and read its terms and privacy policy.</li><li>Do not share passwords or sensitive data with a new tool.</li><li>Compare it with the similar tools listed below.</li></ul>';
   return h;
 }
+function detailHtml(p) {
+  var t = DET[String(p.id)];
+  if (!t) return '';
+  var h = '<h2>' + esc(p.name) + ' in the maker\'s words</h2>';
+  String(t).split(/\n\s*\n/).forEach(function (x) {
+    x = x.trim();
+    if (x) h += '<p>' + esc(x).replace(/\n/g, '<br>') + '</p>';
+  });
+  return h;
+}
 
 function productPage(p, all) {
   const id = safeId(p.id);
@@ -108,6 +125,7 @@ function productPage(p, all) {
   if (okUrl(p.website)) h += '<a class="btn" href="' + esc(p.website) + '" target="_blank" rel="nofollow noopener noreferrer">Visit ' + esc(p.name) + '</a><br>';
   h += '<a href="/#p-' + esc(id) + '">Upvote and comment in the directory</a>';
   h += '<p class="mut">Listing pages refresh every few hours after a maker edits a product. Questions? <a href="/contact.html">Contact us</a>.</p>';
+  h += detailHtml(p);
   h += '<div class="box">This listing was submitted by its maker. Links are nofollow. Please read our <a href="/disclaimer.html">Disclaimer</a>.</div>';
   h += aboutText(p, all);
   if (rel.length) {
@@ -180,6 +198,7 @@ function feedPage(p) {
   h += '</article></main>' + FOOT;
   return h;
 }
+
 function topList(all) {
   return all.filter(indexable).sort(function (a, b) {
     return (Number(b.upvotes) || 0) - (Number(a.upvotes) || 0);
@@ -187,7 +206,7 @@ function topList(all) {
 }
 
 function homeList(all) {
-  var top = topList(all);
+  var top = topList(all).slice(0, 30);
   var seen = {};
   top.forEach(function (p) { seen[p.id] = 1; });
   var latest = all.filter(function (p) { return !seen[p.id] && !isSpam(p); })
@@ -205,7 +224,7 @@ function allPage(all, feedQ) {
   const top = topList(all);
   if (top.length) {
     h += '<h2>Top products</h2><ul>';
-    top.forEach(function (p) { h += '<li><a href="/p/' + safeId(p.id) + '.html">' + esc(p.name) + '</a> - ' + esc(cut(p.tagline, 90)) + '</li>'; });
+    top.slice(0, 40).forEach(function (p) { h += '<li><a href="/p/' + safeId(p.id) + '.html">' + esc(p.name) + '</a> - ' + esc(cut(p.tagline, 90)) + '</li>'; });
     h += '</ul>';
   }
   const cats = {};
@@ -215,11 +234,11 @@ function allPage(all, feedQ) {
     cats[c].forEach(function (p) { h += '<li><a href="/p/' + safeId(p.id) + '.html">' + esc(p.name) + '</a> - ' + esc(cut(p.tagline, 90)) + '</li>'; });
     h += '</ul>';
   });
-    if (feedQ && feedQ.length) {
+  if (feedQ && feedQ.length) {
     h += '<h2>Community posts</h2><ul>';
     feedQ.slice(0, 50).forEach(function (p) { h += '<li><a href="/feed/' + safeId(p.id) + '.html">' + esc(cut(feedH1(p), 90)) + '</a> - by ' + esc(p.name || 'Maker') + '</li>'; });
     h += '</ul>';
-    }
+  }
   return h + '</article></main>' + FOOT;
 }
 
@@ -227,12 +246,19 @@ async function main() {
   const r = await fetch(API, { redirect: 'follow' });
   const j = await r.json();
   if (!j || !j.ok || !Array.isArray(j.products) || j.products.length < 5) throw new Error('Bad product list, nothing changed.');
+  try {
+    const r2 = await fetch(API.replace('action=list', 'action=details'), { redirect: 'follow' });
+    const j2 = await r2.json();
+    if (j2 && j2.ok && j2.details) DET = j2.details;
+  } catch (e) { console.log('Details not loaded, continuing without them.'); }
+
   const all = j.products.filter(function (p) { return !truthy(p.pending) && safeId(p.id); });
   computeIndex(all);
   fs.rmSync('p', { recursive: true, force: true });
   fs.mkdirSync('p', { recursive: true });
   all.forEach(function (p) { fs.writeFileSync('p/' + safeId(p.id) + '.html', productPage(p, all)); });
-    let feedQ = [];
+
+  let feedQ = [];
   let feedMap = null;
   try {
     const fr = await fetch(FEED_API, { redirect: 'follow', signal: AbortSignal.timeout(60000) });
@@ -266,12 +292,13 @@ async function main() {
   let sm = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n';
   STATIC.forEach(function (u) { sm += '<url><loc>' + SITE + u + '</loc><lastmod>' + today + '</lastmod></url>\n'; });
   indexed.forEach(function (p) { sm += '<url><loc>' + SITE + '/p/' + safeId(p.id) + '.html</loc><lastmod>' + day(p) + '</lastmod></url>\n'; });
-    feedMap.forEach(function (f) { sm += '<url><loc>' + SITE + '/feed/' + f.id + '.html</loc><lastmod>' + f.date + '</lastmod></url>\n'; });
+  feedMap.forEach(function (f) { sm += '<url><loc>' + SITE + '/feed/' + f.id + '.html</loc><lastmod>' + f.date + '</lastmod></url>\n'; });
   sm += '</urlset>\n';
   fs.writeFileSync('sitemap.xml', sm);
 
   console.log('Built ' + all.length + ' product pages.');
   console.log('INDEX: ' + indexed.length + ' | NOINDEX: ' + noidx.length);
+  console.log('With detailed text: ' + all.filter(hasDetail).map(function (p) { return p.name; }).join(', '));
   console.log('Indexed products: ' + indexed.map(function (p) { return p.name + ' (' + p.upvotes + ')'; }).join(', '));
   console.log('Spam or short flagged: ' + all.filter(isSpam).map(function (p) { return p.name; }).join(', '));
 }
