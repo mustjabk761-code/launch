@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="220" height="48" viewBox="0 0 220 48" role="img" aria-label="Listed on Product Launch Directory">
+<rect x="1" y="1" width="218" height="46" rx="10" fill="#ffffff" stroke="#ff6154" stroke-width="2"/>
+<circle cx="25" cy="24" r="12" fill="#ff6154"/>
+<path d="M25 17l7 11H18z" fill="#ffffff"/>
+<text x="46" y="20" font-family="Arial, sans-serif" font-size="10" fill="#666666">LISTED ON</text>
+<text x="46" y="35" font-family="Arial, sans-serif" font-size="12" font-weight="bold" fill="#222222">Product Launch Directory</text>
+</svg>
