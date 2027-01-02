@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Free Badge for Listed Tools | Product Launch Directory</title>
+<meta name="description" content="Add an optional badge to your website that sends visitors to your listing, where they can upvote and comment.">
+<link rel="canonical" href="https://launch.globaltoolsbox.online/badge.html">
+<link rel="icon" type="image/png" href="logo.png">
+<link rel="stylesheet" href="page.css">
+<script async src="/track.js"></script>
+</head>
+<body>
+<nav class="top"><div>
+<a class="b" href="/"><img src="logo.png" alt="">Launch Directory</a>
+<a href="/">Home</a><a href="/guide.html">Guide</a>
+</div></nav>
+<main>
+<article>
+<h1>Free badge for your listed tool</h1>
+<p>Add this badge to your website so visitors can open your listing, upvote it and leave a comment. It is optional and does not change your ranking.</p>
+<p><img src="/badge.svg" width="220" height="48" alt="Listed on Product Launch Directory"></p>
+<p>Paste your listing page link (you saw it after launch):</p>
+<p><input id="url" style="width:100%" placeholder="https://launch.globaltoolsbox.online/p/your-id.html"></p>
+<p><textarea id="code" rows="7" style="width:100%" readonly></textarea></p>
+<p><button id="copy" type="button">Copy badge code</button> <span id="msg"></span></p>
+</article>
+</main>
+<script>
+var input = document.getElementById('url');
+var box = document.getElementById('code');
+var msg = document.getElementById('msg');
+var site = 'https://launch.globaltoolsbox.online/';
+function make() {
+  var v = input.value.trim();
+  var ok = /^https:\/\/launch\.globaltoolsbox\.online\/p\/[A-Za-z0-9_-]+\.html$/.test(v);
+  var link = ok ? v : site;
+  msg.textContent = v && !ok ? 'That is not a listing page link.' : '';
+  box.value = '<a href="' + link + '" target="_blank" rel="noopener"><img src="' + site + 'badge.svg" width="220" height="48" alt="Listed on Product Launch Directory"></a><br><small>by <a href="https://www.globaltoolsbox.online/" target="_blank" rel="noopener">Global Tools Box</a></small>';
+}
+input.oninput = make;
+make();
+document.getElementById('copy').onclick = function () {
+  box.select();
+  document.execCommand('copy');
+  msg.textContent = 'Copied';
+};
+</script>
+</body>
+</html>
