@@ -13,6 +13,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+      - run: cp sitemap.xml /tmp/old-sitemap.xml
       - run: node build.js
       - run: |
           git config user.name "build-bot"
@@ -20,3 +21,5 @@ jobs:
           git add -A
           git diff --cached --quiet || git commit -m "Update product pages"
           git push
+      - run: sleep 120 && node indexnow.js
+        continue-on-error: true
